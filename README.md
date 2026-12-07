@@ -1,14 +1,34 @@
 # ParaSense
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+ParaSense is a personal Telegram bot automation that studies an authorized chat and surfaces recurring patterns: themes, tone, active time windows, and repeated signals. It includes a managed React/Vite dashboard, an Express webhook endpoint, and MySQL/Drizzle persistence.
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+## Features
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+- Telegram webhook ingestion at `/api/telegram/webhook`
+- Secret-token verification with `TELEGRAM_WEBHOOK_SECRET`
+- Deterministic, local-first pattern extraction with no external AI provider required
+- Dashboard readout for topic signals, mood, active window, and recurring words
+- Safe environment placeholders; real bot credentials are never stored in the repository
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+## Local setup
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev
+```
+
+Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, and `DATABASE_URL` in `.env`. Register the public HTTPS URL with Telegram using its `setWebhook` method and pass the same secret token as `secret_token`.
+
+The dashboard shows demo insight cards until a database-backed chat has been connected. The app only analyzes messages delivered to the configured bot/webhook.
+
+## Scripts
+
+- `pnpm dev` — development server
+- `pnpm check` — TypeScript validation
+- `pnpm build` — production client and server build
+- `pnpm db:push` — generate and migrate the Drizzle schema
+
+## Privacy
+
+ParaSense is designed for a private, authorized Telegram chat. Keep the repository free of `.env` files and never paste a bot token into source code, issues, or screenshots.

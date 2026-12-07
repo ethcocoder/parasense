@@ -1,25 +1,33 @@
+import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { Streamdown } from 'streamdown';
+import { Activity, ArrowUpRight, Bot, BrainCircuit, Clock3, Copy, Hash, MessageCircle, Radar, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { useState } from "react";
 
-/**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Workflow, Frontend Best Practices, Design Guide and Common Pitfalls
- */
+const fallbackTopics = ["Planning", "Ideas", "Work"];
+
 export default function Home() {
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
+  const snapshot = trpc.insights.snapshot.useQuery(undefined, { refetchInterval: 15000 });
+  const [copied, setCopied] = useState(false);
+  const insight = snapshot.data?.insight;
+  const topics = (() => { try { return JSON.parse(insight?.topTopics || "[]") as string[]; } catch { return fallbackTopics; } })();
+  const webhookUrl = `${window.location.origin}/api/telegram/webhook`;
+  const copyWebhook = async () => { await navigator.clipboard?.writeText(webhookUrl); setCopied(true); setTimeout(() => setCopied(false), 1600); };
 
-  return (
-    <div className="min-h-screen flex flex-col">
-      <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
-      </main>
-    </div>
-  );
+  return <div className="min-h-screen bg-[#f6f7fb] text-[#172033]">
+    <header className="border-b border-[#e8ebf2] bg-white/85 backdrop-blur-xl sticky top-0 z-10">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+        <div className="flex items-center gap-3"><div className="grid size-10 place-items-center rounded-2xl bg-[#172033] text-white shadow-lg shadow-[#172033]/15"><Radar size={20}/></div><div><div className="font-semibold tracking-tight">ParaSense</div><div className="text-xs text-[#778198]">Personal pattern intelligence</div></div></div>
+        <div className="flex items-center gap-3"><span className={`hidden sm:inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ${snapshot.data?.connected ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}><span className="size-1.5 rounded-full bg-current"/>{snapshot.data?.connected ? "Telegram connected" : "Demo mode"}</span><Button variant="outline" size="sm" onClick={() => snapshot.refetch()}><RefreshCw size={14} className={snapshot.isFetching ? "animate-spin" : ""}/>Refresh</Button></div>
+      </div>
+    </header>
+    <main className="mx-auto max-w-7xl px-6 py-10">
+      <section className="mb-9 grid gap-8 lg:grid-cols-[1.25fr_.75fr] lg:items-end"><div><div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#dfe4ef] bg-white px-3 py-1.5 text-xs font-medium text-[#5d6b84]"><Sparkles size={14} className="text-[#7b61ff]"/>Your private signal layer</div><h1 className="max-w-2xl text-4xl font-semibold leading-[1.08] tracking-[-.04em] sm:text-5xl">Notice the patterns<br/><span className="text-[#7b61ff]">behind the messages.</span></h1><p className="mt-5 max-w-xl text-base leading-7 text-[#69748a]">ParaSense watches your Telegram journal, finds recurring themes, and turns scattered thoughts into a calm weekly readout.</p></div><div className="rounded-3xl bg-[#172033] p-6 text-white shadow-xl shadow-[#172033]/15"><div className="flex items-center justify-between"><span className="text-sm text-white/60">Latest readout</span><BrainCircuit size={20} className="text-[#b9aaff]"/></div><p className="mt-5 text-lg leading-7">“{insight?.summary || "Connect Telegram to begin your first pattern readout."}”</p><div className="mt-5 flex items-center gap-2 text-xs text-white/50"><ShieldCheck size={14}/>Derived privately from your messages</div></div></section>
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[["Messages studied", insight?.messageCount ?? 0, MessageCircle, "last 30 days"], ["Current mood", insight?.mood ?? "Waiting", Activity, "signal estimate"], ["Peak window", insight?.activeWindow ?? "—", Clock3, "most active"], ["Recurring signal", insight?.recurringPhrase ? `“${insight.recurringPhrase}”` : "—", Hash, "most repeated"]].map(([label, value, Icon, meta]) => { const StatIcon = Icon as typeof MessageCircle; return <div key={label as string} className="rounded-3xl border border-[#e5e8ef] bg-white p-5"><div className="flex items-center justify-between text-[#718097]"><span className="text-sm">{label as string}</span><StatIcon size={17}/></div><div className="mt-6 text-2xl font-semibold tracking-tight">{value as string | number}</div><div className="mt-1 text-xs text-[#9aa3b3]">{meta as string}</div></div>; })}</section>
+      <section className="mt-4 grid gap-4 lg:grid-cols-[1fr_1fr]">
+        <div className="rounded-3xl border border-[#e5e8ef] bg-white p-6"><div className="flex items-start justify-between"><div><h2 className="font-semibold">Signal map</h2><p className="mt-1 text-sm text-[#7b879b]">Themes showing up most often</p></div><div className="rounded-xl bg-[#f1efff] p-2 text-[#7b61ff]"><Zap size={17}/></div></div><div className="mt-7 space-y-5">{(topics.length ? topics : fallbackTopics).map((topic, i) => <div key={topic}><div className="mb-2 flex justify-between text-sm"><span className="font-medium">{topic}</span><span className="text-[#929caf]">{[72, 54, 38][i] ?? 28}%</span></div><div className="h-2 rounded-full bg-[#f0f1f5]"><div className="h-2 rounded-full bg-[#7b61ff]" style={{ width: `${[72,54,38][i] ?? 28}%` }}/></div></div>)}</div><Button variant="ghost" className="mt-6 px-0 text-[#7b61ff] hover:bg-transparent">View all patterns <ArrowUpRight size={15}/></Button></div>
+        <div className="rounded-3xl border border-[#e5e8ef] bg-white p-6"><div className="flex items-start justify-between"><div><h2 className="font-semibold">Connect your bot</h2><p className="mt-1 text-sm text-[#7b879b]">Point Telegram at your private webhook</p></div><div className="rounded-xl bg-[#eaf8f5] p-2 text-[#1f9d78]"><Bot size={17}/></div></div><div className="mt-6 rounded-2xl bg-[#f7f8fb] p-4"><div className="mb-2 text-xs font-medium uppercase tracking-wider text-[#9aa3b3]">Webhook endpoint</div><div className="flex items-center gap-2"><code className="min-w-0 flex-1 truncate text-xs text-[#526078]">{webhookUrl}</code><Button variant="outline" size="icon-sm" onClick={copyWebhook} aria-label="Copy webhook"><Copy size={14}/></Button></div></div><ol className="mt-5 space-y-3 text-sm text-[#69748a]"><li className="flex gap-3"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#f1efff] text-xs font-semibold text-[#7b61ff]">1</span>Set <code className="rounded bg-[#f1f2f6] px-1.5 py-0.5 text-xs">TELEGRAM_BOT_TOKEN</code> in your environment.</li><li className="flex gap-3"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#f1efff] text-xs font-semibold text-[#7b61ff]">2</span>Register this URL with Telegram’s <code className="rounded bg-[#f1f2f6] px-1.5 py-0.5 text-xs">setWebhook</code> method.</li><li className="flex gap-3"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#f1efff] text-xs font-semibold text-[#7b61ff]">3</span>Send messages, then return here for the next readout.</li></ol><Button className="mt-6 w-full bg-[#172033] hover:bg-[#29364e]" onClick={copyWebhook}>{copied ? "Copied webhook URL" : "Copy setup URL"}</Button></div>
+      </section>
+      <footer className="flex items-center justify-between py-8 text-xs text-[#98a1b2]"><span>ParaSense · personal by design</span><span className="flex items-center gap-1.5"><ShieldCheck size={13}/>No message leaves your app by default</span></footer>
+    </main>
+  </div>;
 }

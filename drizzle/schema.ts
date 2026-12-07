@@ -1,17 +1,7 @@
 import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -22,7 +12,29 @@ export const users = mysqlTable("users", {
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 });
 
+export const telegramMessages = mysqlTable("telegramMessages", {
+  id: int("id").autoincrement().primaryKey(),
+  telegramMessageId: varchar("telegramMessageId", { length: 64 }).notNull().unique(),
+  chatId: varchar("chatId", { length: 64 }).notNull(),
+  senderName: varchar("senderName", { length: 160 }),
+  text: text("text").notNull(),
+  messageDate: timestamp("messageDate").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const chatInsights = mysqlTable("chatInsights", {
+  id: int("id").autoincrement().primaryKey(),
+  chatId: varchar("chatId", { length: 64 }).notNull().unique(),
+  messageCount: int("messageCount").default(0).notNull(),
+  topTopics: text("topTopics").notNull(),
+  mood: varchar("mood", { length: 32 }).notNull(),
+  activeWindow: varchar("activeWindow", { length: 64 }).notNull(),
+  recurringPhrase: varchar("recurringPhrase", { length: 160 }),
+  summary: text("summary").notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
-
-// TODO: Add your tables here
+export type TelegramMessage = typeof telegramMessages.$inferSelect;
+export type ChatInsight = typeof chatInsights.$inferSelect;

@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, telegramMessages, chatInsights } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { extractPatterns } from './analyzer';
 
 // The managed database closes a connection after about 340 seconds without
 // traffic, and TCP keep-alive does not prevent it. Keep this pool when changing
@@ -133,4 +134,20 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function getChatSnapshot(chatId = "demo") {
+  const db = await getDb();
+  if (!db) return { messages: [], insight: undefined };
+  const messages = await db.select().from(telegramMessages).where(eq(telegramMessages.chatId, chatId)).limit(250);
+  const insight = await db.select().from(chatInsights).where(eq(chatInsights.chatId, chatId)).limit(1);
+  return { messages, insight: insight[0] };
+}
+
+export async function saveTelegramMessage(input: { telegramMessageId: string; chatId: string; senderName?: string; text: string; messageDate: Date }) {
+  const db = await getDb();
+  if (!db) return false;
+  await db.insert(telegramMessages).values(input).onDuplicateKeyUpdate({ set: { text: input.text, senderName: input.senderName } });
+  const messages = await db.select().from(telegramMessages).where(eq(telegramMessages.chatId, input.chatId)).limit(250);
+  const pattern = extractPatterns(messages);
+  await db.insert(chatInsights).values({ chatId: input.chatId, messageCount: messages.length, topTopics: JSON.stringify(pattern.topics), mood: pattern.mood, activeWindow: pattern.activeWindow, recurringPhrase: pattern.recurringPhrase, summary: pattern.summary }).onDuplicateKeyUpdate({ set: { messageCount: messages.length, topTopics: JSON.stringify(pattern.topics), mood: pattern.mood, activeWindow: pattern.activeWindow, recurringPhrase: pattern.recurringPhrase, summary: pattern.summary } });
+  return true;
+}

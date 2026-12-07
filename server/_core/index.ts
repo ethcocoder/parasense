@@ -7,6 +7,7 @@ import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { saveTelegramMessage } from "../db";
 
 async function startServer() {
   const app = express();
@@ -15,6 +16,26 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.post("/api/telegram/webhook", async (req, res) => {
+    const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (secret && req.header("x-telegram-bot-api-secret-token") !== secret) return res.status(401).json({ ok: false });
+    const message = req.body?.message;
+    const text = message?.text?.trim();
+    if (!message || !text) return res.json({ ok: true, ignored: true });
+    try {
+      await saveTelegramMessage({
+        telegramMessageId: String(message.message_id),
+        chatId: String(message.chat?.id ?? process.env.TELEGRAM_CHAT_ID ?? "unknown"),
+        senderName: [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ") || undefined,
+        text,
+        messageDate: new Date((message.date ?? Math.floor(Date.now() / 1000)) * 1000),
+      });
+      res.json({ ok: true });
+    } catch (error) {
+      console.error("[Telegram] Webhook processing failed", error);
+      res.status(500).json({ ok: false });
+    }
+  });
   app.get("/api/platform/config.js", (_req, res) => {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
   });
